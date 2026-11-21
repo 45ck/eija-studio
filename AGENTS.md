@@ -40,3 +40,14 @@ Work is split into lanes. Each lane has a GitHub issue, a branch `lane/<name>`, 
 - **Stay off the shared hot spots.** Don't reformat unrelated files, don't rename kernel symbols, don't restamp `trusted_build.json`. Kernel changes need a regression test and an ADR.
 - **Heavy commands run serially.** The reference PC has 16 GB RAM, and D: is a slow HDD, so keep temp data in the checkout.
 - **Quality gates** ([docs/quality/gates.md](docs/quality/gates.md), ADR-0035/0036): run `nox -t fast` before committing and `nox -t full` before a PR. Never bypass hooks (`--no-verify`). Thresholds only tighten: fix the code or shrink the named debt; do not add ignores, raise budgets or lower `fail_under` to get green. `pip install -e ".[dev,lint]"` provides the tools.
+
+## CI cost and delivery
+
+- Batch a coherent implementation candidate after focused local checks; avoid repeated cosmetic pushes or unchanged full reruns.
+- Use one integration owner for shared CI, dependency and lockfile changes; reconcile concurrent work before publishing.
+- Read failed logs, reproduce the smallest failure, then retry only the necessary failed job and its dependents with a stated reason.
+- Keep required QA, security, coverage and release gates. Never bypass hooks, use skip markers or weaken checks to reduce cost.
+- Request previews or manual heavy checks only for a concrete review or acceptance need under the existing delivery policy.
+- Record the commit, actual commands/results, run links and retry reason; mark unavailable checks NOT_RUN. Runner minutes and deployment counts are not invoices.
+- Follow PlayIDE direct-main delivery and one integration owner; retain nox fast, installed full hooks and source-review restrictions.
+- Use the [CI cost guide](docs/engineering/CI-COSTS.md) for this repository's commands and warnings.

@@ -367,3 +367,8 @@ The block above is generated from the real model. `python scripts/gen_readme_dia
 Read [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md). During this initial stage, the [delivery contract](docs/engineering/PLAYIDE-DELIVERY.md) governs our frequent direct-to-main work. Report vulnerabilities through [SECURITY.md](SECURITY.md); participation follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 Apache License 2.0: [LICENSE](LICENSE), [NOTICE.md](NOTICE.md). Changes: [CHANGELOG.md](CHANGELOG.md). Citation: [CITATION.cff](CITATION.cff).
+
+## Development and CI cost
+
+Follow [AGENTS.md](AGENTS.md) and the [CI cost guide](docs/engineering/CI-COSTS.md)
+for focused local checks, candidate batching, retry warnings and required QA.
