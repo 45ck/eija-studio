@@ -4,6 +4,8 @@ The repository is public, so GitHub's standard Linux runners cost nothing. These
 hung or repeated run from piling up minutes: every workflow must
 
 * run only on a pinned standard Linux image (larger, macOS and Windows runners bill even for public repositories),
+  or on a repository-variable switch whose fallback is that image (``${{ vars.FAST_RUNNER || 'ubuntu-24.04' }}``), so
+  an opt-in third-party runner such as Ubicloud is a setting the owner turns on and off, never the default,
 * give every job a timeout of at most 60 minutes (the default is 6 hours),
 * cancel a superseded run on the same ref or pull request (``concurrency`` with ``cancel-in-progress``),
 * pin every action to a full commit SHA, and
@@ -23,6 +25,8 @@ WORKFLOWS = sorted((ROOT / ".github" / "workflows").glob("*.yml"))
 
 STANDARD_RUNNERS = {"ubuntu-24.04"}
 MAX_TIMEOUT_MINUTES = 60
+# A runner the owner can switch with a repository variable; with the variable unset the job runs on the free image.
+VARIABLE_RUNNER = re.compile(r"^\$\{\{ vars\.[A-Z][A-Z0-9_]* \|\| '(?P<fallback>[^']+)' \}\}$")
 SHA = re.compile(r"^[^@\s]+@[0-9a-f]{40}$")
 
 
@@ -40,6 +44,9 @@ def budget_problems(text: str) -> list[str]:
         problems.append("workflow has a schedule: the full tier runs on demand only (workflow_dispatch)")
     for name, job in (doc.get("jobs") or {}).items():
         runner = job.get("runs-on")
+        switch = VARIABLE_RUNNER.match(runner) if isinstance(runner, str) else None
+        if switch:
+            runner = switch["fallback"]
         if runner not in STANDARD_RUNNERS:
             problems.append(f"job {name}: runs-on {runner!r} is not one of {sorted(STANDARD_RUNNERS)}")
         timeout = job.get("timeout-minutes")
@@ -84,11 +91,22 @@ def test_the_control_workflow_is_within_budget():
     assert budget_problems(GOOD) == []
 
 
+def test_a_variable_runner_falling_back_to_the_free_image_is_within_budget():
+    switched = GOOD.replace("runs-on: ubuntu-24.04", "runs-on: ${{ vars.FAST_RUNNER || 'ubuntu-24.04' }}")
+    assert budget_problems(switched) == []
+
+
 @pytest.mark.parametrize(
     ("old", "new", "expected"),
     [
         ("runs-on: ubuntu-24.04", "runs-on: macos-latest", "is not one of"),
         ("runs-on: ubuntu-24.04", "runs-on: ubuntu-latest-16-cores", "is not one of"),
+        (
+            "runs-on: ubuntu-24.04",
+            "runs-on: ${{ vars.FAST_RUNNER || 'ubicloud-standard-4' }}",
+            "is not one of",
+        ),
+        ("runs-on: ubuntu-24.04", "runs-on: ${{ vars.FAST_RUNNER }}", "is not one of"),
         ("    timeout-minutes: 15\n", "", "timeout-minutes None is missing"),
         ("timeout-minutes: 15", "timeout-minutes: 360", "timeout-minutes 360 is missing or over"),
         ("cancel-in-progress: true", "cancel-in-progress: false", "no concurrency group"),
