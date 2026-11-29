@@ -38,7 +38,8 @@ jobs:
           cache: pip
           cache-dependency-path: pyproject.toml
       # The skip ledger was measured with ffmpeg present (tests/demo_catalogue/test_finish.py); the image has none.
-      - run: sudo apt-get install -y --no-install-recommends ffmpeg
+      # The image ships a stale apt index; installing without an update 404s once mirrors move on (2026-11-29).
+      - run: sudo apt-get update -q && sudo apt-get install -y --no-install-recommends ffmpeg
       - run: python -m pip install -e '.[dev,lint,testing,metrics,hci,visual,agents,providers,source-analysis,demos,xuml,graph,graph-formal,okf,interop-api,smt,mutation]'
       # The SARIF 2.1.0 schema check used to run only in the full tier. Fetching the pinned schema here lets the `tests`
       # session run it on every pull request; a failed fetch (exit 3) leaves the test skipped, which the ledger catches.
@@ -66,7 +67,8 @@ jobs:
           cache-dependency-path: pyproject.toml
       # The same extras a local full run uses (docs/quality/gates.md). Without them the graph, okf, SMT and mutation gates
       # skip, and a skipped nox session still exits 0.
-      - run: sudo apt-get install -y --no-install-recommends ffmpeg
+      # The image ships a stale apt index; installing without an update 404s once mirrors move on (2026-11-29).
+      - run: sudo apt-get update -q && sudo apt-get install -y --no-install-recommends ffmpeg
       - run: python -m pip install -e '.[dev,lint,testing,metrics,hci,visual,agents,providers,source-analysis,demos,xuml,graph,graph-formal,okf,interop-api,smt,mutation]'
       - run: mkdir -p reports && python -m nox -t full --report reports/nox-full.json
       # Some full gates need Docker, Java or a Chrome this runner may lack: list every NOT_RUN in the job summary.
