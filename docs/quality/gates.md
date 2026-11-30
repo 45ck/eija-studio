@@ -35,6 +35,12 @@ most 60 minutes, `concurrency` with `cancel-in-progress` on every workflow, ever
 `schedule` trigger at all. Measured on 2026-11-17: 100 runs since 2026-10-18, 0 billable minutes; until 2026-11-15 every job
 was refused by an account billing lock, and the first job to get a runner was a scheduled run of 2026-11-16. To check spend again,
 `gh api repos/45ck/eija-studio/actions/runs/<id>/timing` gives a run's billable milliseconds by runner OS, which must stay 0.
+**Ubicloud switch (2026-11-29, off by default).** Both `quality.yml` jobs read their runner from a repository variable,
+`FAST_RUNNER` and `FULL_RUNNER`, and fall back to the free `ubuntu-24.04` image when it is unset. Setting one to an
+Ubicloud label (for example `ubicloud-standard-8` for the full tier) moves that job to Ubicloud once the owner has
+installed the Ubicloud GitHub App and set up billing there; Ubicloud bills per minute after a small monthly credit, so
+those minutes are no longer free. Deleting the variable falls back at once. The budget test accepts only this
+variable form with the free image as its fallback, so the default can never become a billed runner.
 `okf` (`python -m quality.okf check`, about 11 s) is in the fast tier since 2026-11-17: an ADR amendment merged on a green
 fast run had left its OKF page stale, and only the full tier saw it. The SARIF example's check against the official OASIS
 schema had skipped on every machine; `graph_formal_full` now fetches the schema (pinned sha256, `pinned_jars sarif`) and runs it, and since the nightly was dropped the hosted fast job fetches it too, so the check runs in the `tests` session on every pull request.
