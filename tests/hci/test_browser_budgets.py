@@ -25,6 +25,16 @@ def test_budget(hci_report, budget):
         pytest.xfail(f"known gap: {result['value']} {result['unit']} vs target {result['target']} (ratchet {result['limit']}); see docs/hci/REPORT.md")
 
 
+def test_the_lane_verdict_written_to_report_json_is_pass(hci_report):
+    # reports/hci/report.json carries lane_status(); quality.metrics LANE-01 reads it. Every budget test can pass while
+    # the verdict is FAIL (an incomplete necessary-state inspection), which used to surface only as a bare LANE-01 count.
+    from quality.hci.__main__ import lane_status
+
+    rep = hci_report["report"]
+    issues = rep.get("inspection", {}).get("issues", [])
+    assert lane_status(rep) == "PASS", f"hci lane verdict FAIL; inspection issues: {issues}"
+
+
 def test_journey_completed_on_both_modalities(hci_report):
     expected = ["create-case", "ask-interpretations", "select-meaning", "reset-preview", "submit-teacher", "recommend-teacher",
                "approve-registrar", "denied-recommend", "run-verification", "acknowledge", "approve-exact", "apply-baseline"]
