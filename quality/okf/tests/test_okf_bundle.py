@@ -527,9 +527,12 @@ def test_planned_pages_stay_draft_even_when_the_governing_adr_is_accepted(repo):
         assert split_page((repo.bundle / f"verification/{page}.md").read_text(encoding="utf-8"))[0]["status"] == "draft"
 
 
-def test_okf_gate_tiers_keep_the_code_linked_checks_out_of_fast():
+def test_okf_gate_tiers_put_the_full_check_in_fast_and_the_tooling_tests_in_full():
+    # The full `okf` check joined the fast tier on 2026-11-17 (docs/quality/gates.md): an ADR amendment merged on a
+    # green fast run had left its OKF page stale, and only the full tier saw it. Its own tooling tests stay full-only.
     from quality.okf.extract import gate_pages
 
     tags = {p.title: p.tags for p in gate_pages(Repo(ROOT)) if p.path.startswith("gates/okf/")}
-    assert "fast" in tags["nox -s okf_structure"] and "fast" not in tags["nox -s okf"]
-    assert {"full", "release"} <= set(tags["nox -s okf"])
+    assert "fast" in tags["nox -s okf_structure"]
+    assert {"fast", "full", "release"} <= set(tags["nox -s okf"])
+    assert "fast" not in tags["nox -s okf_tools"] and "full" in tags["nox -s okf_tools"]

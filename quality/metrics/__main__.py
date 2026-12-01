@@ -58,6 +58,11 @@ def cmd_check(a) -> int:
         detail = r.get("reason", "") if r["status"] == "NOT_RUN" else f"{r['actual']} {r['op']} {r['limit']}"
         advisory = " (advisory: timing)" if r not in enforced and r["status"] == "FAIL" else ""
         print(f"{r['status']:8} {r['id']:9} {r['description']} [{detail}]{advisory}")
+    # Name the lane reports behind a LANE-01 failure: the budget only counts them, and CI keeps no reports/ artifact.
+    for group in doc.get("sections", {}).get("lane_reports", {}).get("groups", []):
+        for rep in group.get("reports", []):
+            if rep.get("status") not in {"PASS", "NOT_RUN"}:
+                print(f"LANE     {group['group']:9} {rep.get('file')}: {rep.get('status')} {rep.get('reason', '')}".rstrip())
     counts = budgets.summary(results)
     print(counts)
     return 1 if budgets.summary(enforced)["FAIL"] else 0
