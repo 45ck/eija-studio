@@ -6,8 +6,8 @@ name: quality-gates
 # - The full tier runs only on demand (manual dispatch, any ref). There is no nightly schedule (owner decision 2026-11-17).
 # Local `nox -t fast` / `nox -t full` stay the same commands, so a local run and a hosted run check the same gates.
 # Actions are pinned to commit SHAs (checkout v6.1.0 and setup-python v6.3.0, both Node 24, resolved 2026-11-17).
-# The runner image is pinned to ubuntu-24.04 so a GitHub image migration cannot turn main red overnight.
-# tests/test_ci_budget.py keeps these rules: standard runners only, a timeout on every job, SHA-pinned actions,
+# Every job runs on Ubicloud with the image pinned to Ubuntu 24.04 (`-ubuntu-2404`), never on GitHub-hosted runners (owner, 2026-12-01).
+# tests/test_ci_budget.py keeps these rules: Ubicloud standard runners only, a timeout on every job, SHA-pinned actions,
 # concurrency on every workflow and no schedule at all.
 on:
   pull_request:
@@ -26,9 +26,8 @@ env:
 jobs:
   fast:
     if: github.event_name == 'pull_request' || github.event_name == 'push'
-    # Free GitHub runner unless the repository variable FAST_RUNNER names another label, such as an Ubicloud
-    # `ubicloud-standard-4` (billed by Ubicloud per minute). Delete the variable to fall back (docs/quality/gates.md).
-    runs-on: ${{ vars.FAST_RUNNER || 'ubuntu-24.04' }}
+    # Ubicloud, never GitHub-hosted (owner, 2026-12-01). 4 vCPU matches the GitHub runner this replaced.
+    runs-on: ubicloud-standard-4-ubuntu-2404
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -53,8 +52,8 @@ jobs:
 
   full:
     if: github.event_name == 'workflow_dispatch'
-    # Same switch as the fast job, through FULL_RUNNER: a bigger Ubicloud runner can shorten this 38-minute tier.
-    runs-on: ${{ vars.FULL_RUNNER || 'ubuntu-24.04' }}
+    # 8 vCPU: the 39-minute tier (GitHub, 4 vCPU, 2026-12-01) is the one that gains from more cores.
+    runs-on: ubicloud-standard-8-ubuntu-2404
     # The full tier took 43 min on 4 cores (2026-11-14, every extra, jars fetched); a hung session
     # must still not bill up to the 6 h default.
     timeout-minutes: 60
