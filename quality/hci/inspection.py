@@ -278,6 +278,27 @@ class Inspection:
         )
 
 
+# What the failure screenshot is read with: the Run tab's controls, the work-view tabs and what has focus.
+_FAILURE_PROBE = """() => {
+    const box = (sel) => { const el = document.querySelector(sel); if (!el) return null;
+        const r = el.getBoundingClientRect(), s = getComputedStyle(el);
+        return {hidden: el.hidden, display: s.display, visibility: s.visibility,
+                rect: [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)]}; };
+    return {viewport: [innerWidth, innerHeight], active: document.activeElement && document.activeElement.id,
+            tab: (document.querySelector('.tabs [aria-current="page"]') || {}).dataset,
+            try: box('#try'), reset: box('#reset'), tabs: box('.tabs'), runTab: box('[data-tab="try"]')};
+}"""
+
+
+def _capture_failure(page, out: Path, width: int, errors: list[str]) -> None:
+    """Keep a screenshot and a layout probe of the page an inspection failed on (CI uploads reports/hci on failure)."""
+    try:
+        page.screenshot(path=str(out / f"failure-{width}.png"), full_page=True)
+        (out / f"failure-{width}.json").write_text(json.dumps(page.evaluate(_FAILURE_PROBE), indent=2, sort_keys=True) + "\n")
+    except Exception as exc:  # diagnostics must never mask the inspection failure itself
+        errors.append(f"inspection-{width}: failure capture skipped: {safe_reason(exc)}")
+
+
 def run_inspection(browser, *, out: Path, identity: str = "harness") -> dict:
     out.mkdir(parents=True, exist_ok=True)
     required = required_states()
@@ -304,6 +325,9 @@ def run_inspection(browser, *, out: Path, identity: str = "harness") -> dict:
                     page.set_viewport_size({"width": width, "height": height})
                     open_studio(page, url)
                     inspection.run(width)
+                except Exception:
+                    _capture_failure(page, out, width, result["errors"])
+                    raise
                 finally:
                     runner = inspection.runner
                     result["views"].update(runner.views)

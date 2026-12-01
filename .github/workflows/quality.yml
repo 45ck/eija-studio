@@ -15,6 +15,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      sessions:
+        description: 'nox sessions to run instead of the whole full tier, space-separated (e.g. "hci metrics"); empty runs -t full'
+        required: false
+        default: ''
 permissions:
   contents: read
 concurrency:
@@ -69,7 +74,25 @@ jobs:
       # The image ships a stale apt index; installing without an update 404s once mirrors move on (2026-11-29).
       - run: sudo apt-get update -q && sudo apt-get install -y --no-install-recommends ffmpeg
       - run: python -m pip install -e '.[dev,lint,testing,metrics,hci,visual,agents,providers,source-analysis,demos,xuml,graph,graph-formal,okf,interop-api,smt,mutation]'
-      - run: mkdir -p reports && python -m nox -t full --report reports/nox-full.json
+      # A dispatch can name sessions to rerun one gate in minutes; the input reaches the shell only as an env var.
+      - env:
+          SESSIONS: ${{ inputs.sessions }}
+        run: |
+          mkdir -p reports
+          if [ -n "$SESSIONS" ]; then
+            read -ra names <<< "$SESSIONS"
+            python -m nox -s "${names[@]}" --report reports/nox-full.json
+          else
+            python -m nox -t full --report reports/nox-full.json
+          fi
       # Some full gates need Docker, Java or a Chrome this runner may lack: list every NOT_RUN in the job summary.
       - if: always()
         run: python -m quality.tools.nox_report reports/nox-full.json
+      # CI keeps no reports otherwise: on a red full tier, keep the lane reports and screenshots (hci failure-*.png) a week.
+      - if: failure()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: full-tier-reports
+          path: reports/
+          retention-days: 7
+          if-no-files-found: ignore
