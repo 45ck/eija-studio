@@ -228,3 +228,8 @@ body[data-workspace-chooser="true"] #ide-shell,body[data-workspace-chooser="true
 /* Inspector declutter: each field's apply button sits beside its select; bindings read as a plain list. */
 #edit-fields{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;align-items:center}#edit-fields>label,#edit-fields>#cancel-draft{grid-column:1/-1}#edit-fields>button.secondary{margin-top:0}#edit-fields>#cancel-draft{justify-self:start;margin-top:12px}
 #selection-detail ul{list-style:none;padding-left:0}#selection-detail li>.text-button{text-align:left}
+/* Phone width without the Inter font (e.g. a hosted runner, a stock Linux desktop): fallback faces are wider,
+   so keep the title actions on one row, the source banner to two lines and the status bar to one scrollable row;
+   the Run pane then keeps Reset on screen. */
+.status-bar:focus-visible{outline:2px solid #a3ceff;outline-offset:-2px}
+@media(max-width:540px){.title-actions{flex-wrap:nowrap}.title-actions .command-launch{flex:0 1 112px;min-width:0}.title-actions #open-workspace{white-space:nowrap}.source-status{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;padding-block:4px;line-height:1.35;max-height:calc(2.7em + 8px)}.status-bar{flex-wrap:nowrap;white-space:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;min-height:24px}.status-bar>span,.status-bar #status-evidence{flex:0 0 auto;flex-basis:auto;overflow-wrap:normal}}
