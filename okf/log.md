@@ -1,6 +1,7 @@
 # Update log
 
 ## 2026-12-01
+* **LF line endings (ADR-0255)**: synced the new ADR-0255 page and the ADR index. No Notes were hand-edited.
 * **Every CI job on Ubicloud**: synced ADR-0228 (amendment: all jobs on pinned Ubicloud standard runners, the budget test accepts only those labels). No Notes were hand-edited.
 
 ## 2026-11-17
