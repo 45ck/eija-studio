@@ -3,7 +3,7 @@
 Every gate is a nox session in `quality/sessions/` ([ADR-0017](../adr/0017-local-quality-gates.md)) whose thresholds live in
 `pyproject.toml` or a checked-in baseline, so tightening or loosening a threshold is one reviewable diff
 ([ADR-0035](../adr/0035-static-analysis-and-architecture-fitness-functions.md)). Since 2026-11-11 the same tiers also run on
-GitHub's hosted runners ([ADR-0228](../adr/0228-hosted-ci-on-pull-requests.md)): the fast tier on every pull request and push to
+hosted runners, on Ubicloud since 2026-12-01 ([ADR-0228](../adr/0228-hosted-ci-on-pull-requests.md)): the fast tier on every pull request and push to
 `main`, the full tier on manual dispatch only (no nightly since 2026-11-17). A local green run shows that this checkout on this machine passed; a hosted run is Linux only.
 
 ```sh
@@ -24,23 +24,18 @@ runs the suite once, inside `coverage` (with `--cov`), so neither hook runs it t
 LANE-01 budget aggregates the reports the other lanes write. Before 2026-11-09 it ran before `property`, `formal_tla`, `bmc` and
 `scxml_differential` and so judged the reports the previous run had left (#206).
 
-**Hosted CI spend.** The repository is public, so GitHub's standard Linux runners cost nothing; larger and macOS runners
-would be billed even here, and none are used. Measured on 2026-11-09 before triggers were added: 11 Actions runs ever, about 40
-runner-minutes. Each job carries a `timeout-minutes` cap (a hung session would otherwise run to the 6-hour default), a
-`concurrency` group that cancels a superseded run on the same ref, and pip caching keyed on `pyproject.toml`. There is no
-scheduled run: the owner dropped the nightly on 2026-11-17, and the full tier runs when someone dispatches it. Docs-only changes still run the fast tier, because it holds the docs
+**Hosted CI spend.** Every job runs on Ubicloud, never on GitHub-hosted runners (owner, 2026-12-01): the fast tier and
+`test.yml` on `ubicloud-standard-4-ubuntu-2404`, the full tier on `ubicloud-standard-8-ubuntu-2404`, `guardrails.yml` and
+`archive-branches.yml` on `ubicloud-standard-2-ubuntu-2404`. Ubicloud bills per minute after a $2.50 monthly credit, and
+premium runners (on by default in the Ubicloud account) cost 1.6x standard. Each job carries a `timeout-minutes` cap (a
+hung session would otherwise run to the 6-hour default), a `concurrency` group that cancels a superseded run on the same
+ref, and pip caching keyed on `pyproject.toml`. There is no scheduled run: the owner dropped the nightly on 2026-11-17,
+and the full tier runs when someone dispatches it. Docs-only changes still run the fast tier, because it holds the docs
 gates and a required check that never starts blocks a pull request (ADR-0228).
-`tests/test_ci_budget.py` holds these rules in the fast tier: every job on the pinned `ubuntu-24.04` image, a timeout of at
-most 60 minutes, `concurrency` with `cancel-in-progress` on every workflow, every action pinned to a commit SHA, and no
-`schedule` trigger at all. Measured on 2026-11-17: 100 runs since 2026-10-18, 0 billable minutes; until 2026-11-15 every job
-was refused by an account billing lock, and the first job to get a runner was a scheduled run of 2026-11-16. To check spend again,
-`gh api repos/45ck/eija-studio/actions/runs/<id>/timing` gives a run's billable milliseconds by runner OS, which must stay 0.
-**Ubicloud switch (2026-11-29, off by default).** Both `quality.yml` jobs read their runner from a repository variable,
-`FAST_RUNNER` and `FULL_RUNNER`, and fall back to the free `ubuntu-24.04` image when it is unset. Setting one to an
-Ubicloud label (for example `ubicloud-standard-8` for the full tier) moves that job to Ubicloud once the owner has
-installed the Ubicloud GitHub App and set up billing there; Ubicloud bills per minute after a small monthly credit, so
-those minutes are no longer free. Deleting the variable falls back at once. The budget test accepts only this
-variable form with the free image as its fallback, so the default can never become a billed runner.
+`tests/test_ci_budget.py` holds these rules in the fast tier: every job on one of the three pinned Ubicloud labels (a
+GitHub-hosted label fails), a timeout of at most 60 minutes, `concurrency` with `cancel-in-progress` on every workflow,
+every action pinned to a commit SHA, and no `schedule` trigger at all. Spend is on the Ubicloud console; the last
+GitHub-hosted full tier (run 46575558622, 2026-12-01) took 39 minutes at $0, for comparison.
 `okf` (`python -m quality.okf check`, about 11 s) is in the fast tier since 2026-11-17: an ADR amendment merged on a green
 fast run had left its OKF page stale, and only the full tier saw it. The SARIF example's check against the official OASIS
 schema had skipped on every machine; `graph_formal_full` now fetches the schema (pinned sha256, `pinned_jars sarif`) and runs it, and since the nightly was dropped the hosted fast job fetches it too, so the check runs in the `tests` session on every pull request.

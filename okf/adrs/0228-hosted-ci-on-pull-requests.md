@@ -13,8 +13,8 @@ sources:
 - resource: repo://docs/adr/0228-hosted-ci-on-pull-requests.md
   title: 0228-hosted-ci-on-pull-requests.md
   hash_method: lf-sha256-v1
-  sha256: 5a48d7a8ceb60dc485b29d1c8a66ca8938fe0356a2c2972656cfa8c56ba976bc
-notes_baseline: 1264981ebcc701eafd547430bfe14fc4c393f92ae6acb52179782085a6ca88d3
+  sha256: c8f39698505dbda382a15e91e607336b57e5c2d4ab0b5263e027c72483b68011
+notes_baseline: a7820086f42af3de8535f72d8574b19a0a129f72c1755b0c538480eef6cde38d
 ---
 
 # ADR-0228: Hosted CI on pull requests, nightly full tier and auto-merge
@@ -52,6 +52,7 @@ notes_baseline: 1264981ebcc701eafd547430bfe14fc4c393f92ae6acb52179782085a6ca88d3
 * Amendment, 13 November 2026: a skipped gate is not a green gate
 * Amendment, 17 November 2026: the billing lock is gone; a CI budget test
 * Amendment, 17 November 2026: no nightly run
+* Amendment, 1 December 2026: every job on Ubicloud
 
 ## Code and docs mentioned
 
