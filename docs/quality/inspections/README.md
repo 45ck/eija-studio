@@ -41,7 +41,7 @@ These were logged and deliberately not changed. Each record gives the reasoning.
   written that way are refused as unalike.
 * Command line: `eija lint` uses exit 2 for both NOT_RUN and a command error.
 * Diagram editing: a class diagram wider than the canvas at the readable scale pans rather than shrinking below 0.8.
-* Tests and gates: `.gitattributes` for LF line endings is still issue #55.
+* Tests and gates: `.gitattributes` for LF line endings (issue #55) was done on 1 December 2026 ([ADR-0255](../../adr/0255-lf-line-endings.md)).
 
 ## 14 November 2026: second passes
 

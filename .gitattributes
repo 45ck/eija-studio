@@ -1,4 +1,19 @@
-* -text
+# Line endings (ADR-0255, #55): text files are LF in the index and in every checkout, including
+# Windows. Git detects binary files itself; the explicit list below covers formats it can misread.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.gif binary
+*.mp4 binary
+*.webm binary
+*.woff binary
+*.woff2 binary
+*.ico binary
+*.pdf binary
+*.zip binary
+*.sqlite binary
+# Historical bytes: acceptance_snapshot.json records this file's raw sha256 from a Windows capture.
+docs/verification/ACCEPTANCE_MATRIX.csv -text
 
 # Shared files that every lane appends to. `union` keeps both sides' added lines instead of
 # conflicting. Never use it for TOML, JSON or Python: a duplicated key or line would corrupt them.

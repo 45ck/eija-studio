@@ -132,6 +132,7 @@ Format: [MADR](https://adr.github.io/madr/); start new records from [template.md
 | [0251](0251-server-boundaries-second-inspection.md) | Request caps per route, no repository filters, and a server that cleans up after itself | accepted |
 | [0253](0253-imports-match-names-and-tabs-keep-each-others-work.md) | An import matches renamed and respaced names, and two tabs keep each other's work | accepted |
 | [0254](0254-app-generator-second-pass.md) | One status table, retryable creates and bounded requests in the generated app | accepted |
+| [0255](0255-lf-line-endings.md) | Text files are LF everywhere | accepted |
 <!-- adr-index:end -->
 
 ## Reserved numbers for capability lanes
