@@ -53,3 +53,13 @@ def selected(studio):
 @pytest.fixture
 def verified(studio, selected):
     return studio.verify(selected["id"], selected["version"])
+
+
+@pytest.fixture(autouse=True)
+def _no_ci_shard_switch(monkeypatch):
+    """The hosted full tier marks shards without `coverage` with EIJA_SUITE_ELSEWHERE=1 (quality/tools/suite.py).
+
+    A test must not inherit that switch from the job it happens to run in: the tests of the switch itself, and any
+    test that starts nox, would see the suite as selected and assert the wrong thing (run 47790662626).
+    """
+    monkeypatch.delenv("EIJA_SUITE_ELSEWHERE", raising=False)

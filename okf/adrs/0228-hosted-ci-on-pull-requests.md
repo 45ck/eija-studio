@@ -13,8 +13,8 @@ sources:
 - resource: repo://docs/adr/0228-hosted-ci-on-pull-requests.md
   title: 0228-hosted-ci-on-pull-requests.md
   hash_method: lf-sha256-v1
-  sha256: c8f39698505dbda382a15e91e607336b57e5c2d4ab0b5263e027c72483b68011
-notes_baseline: a7820086f42af3de8535f72d8574b19a0a129f72c1755b0c538480eef6cde38d
+  sha256: 9d3288ebf2580741244942507be37a210cf652b2c35fdb94d2d2c08c119d50a3
+notes_baseline: e91da96c8f2c85b4a471a6e9d6be22ec91799682f43e83f27ed6fbdb16bc5616
 ---
 
 # ADR-0228: Hosted CI on pull requests, nightly full tier and auto-merge
@@ -53,6 +53,7 @@ notes_baseline: a7820086f42af3de8535f72d8574b19a0a129f72c1755b0c538480eef6cde38d
 * Amendment, 17 November 2026: the billing lock is gone; a CI budget test
 * Amendment, 17 November 2026: no nightly run
 * Amendment, 1 December 2026: every job on Ubicloud
+* Amendment, 7 December 2026: a sharded full tier, uv installs and no repeated check on `main`
 
 ## Code and docs mentioned
 
@@ -61,8 +62,12 @@ Existence-checked by the gate; not hashed (an ADR is a decision record, not a de
 * `repo://.claude/settings.json`
 * `repo://pyproject.toml`
 * `repo://quality/sessions/browser.py`
+* `repo://quality/tools/ci_shards.py`
+* `repo://quality/tools/suite.py`
+* `repo://tests/conftest.py`
 * `repo://tests/test_ci_budget.py`
 * `repo://tests/test_syntax_validator.py`
+* `repo://tests/tools/test_ci_shards.py`
 <!-- okf:generated:end facts -->
 
 ## Notes

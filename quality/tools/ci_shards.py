@@ -27,27 +27,27 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 
-# Seconds per session in the serial full tier of run 46614241616 (main d16df95, 1 December 2026, 8 vCPU Ubicloud).
-# Lane sessions whose tests the suite session covers show about 0 s there; quality/tools/suite.py keeps that true
-# across shards (EIJA_SUITE_ELSEWHERE).
+# Seconds per session on a 4 vCPU Ubicloud shard (dispatch run 47790662626, 7 December 2026; the serial 8 vCPU run
+# 46614241616 of 1 December gave the same order). Lane sessions whose tests the suite session covers take about 0 s;
+# quality/tools/suite.py keeps that true across shards (EIJA_SUITE_ELSEWHERE).
 MEASURED_SECONDS = {
-    "okf_tools": 433,
-    "formal_tla": 373,
-    "formal_smt": 363,
-    "coverage": 310,
-    "conformance_divergence": 304,
-    "property": 125,
-    "mutation_quick": 120,
-    "hci": 88,
-    "appgen": 66,
-    "graph_formal_full": 65,
-    "bmc": 30,
-    "interop_plantuml": 15,
-    "okf": 11,
+    "conformance_divergence": 438,
+    "formal_tla": 404,
+    "formal_smt": 396,
+    "okf_tools": 346,
+    "coverage": 300,
+    "mutation_quick": 165,
+    "property": 102,
+    "graph_formal_full": 75,
+    "hci": 69,
+    "appgen": 50,
+    "bmc": 23,
+    "interop_plantuml": 12,
+    "okf": 9,
     "typecheck_win32": 9,
-    "typecheck": 6,
-    "demos_dry": 6,
-    "scxml_differential": 6,
+    "typecheck": 7,
+    "scxml_differential": 7,
+    "demos_dry": 5,
     "playide_activation": 5,
 }
 DEFAULT_SECONDS = 5
