@@ -10,6 +10,8 @@ selections under tests/ belong here: a session that adds `-m`, a different envir
 or files outside tests/ must keep calling pytest itself.
 
     EIJA_LANE_TESTS=always   run the lane's files even when the suite session runs them too (the old behaviour)
+    EIJA_SUITE_ELSEWHERE=1   the suite session runs in a sibling job of the same CI run (the sharded hosted full tier,
+                             quality/tools/ci_shards.py), so count it as selected here too
 """
 
 from __future__ import annotations
@@ -28,6 +30,8 @@ def suite_selected(session: nox.Session) -> bool:
     Reads nox's manifest, which has no public API for the selected set. If that internal shape changes, the answer
     is False and the lane runs its tests: an unknown state costs time, never coverage.
     """
+    if os.environ.get("EIJA_SUITE_ELSEWHERE") == "1":
+        return True
     try:
         manifest = session._runner.manifest  # nox exposes no public "selected sessions" view
         selected = [*manifest._consumed, *manifest._queue]
