@@ -5,6 +5,7 @@ import pytest
 
 from quality.tools import ci_shards
 
+ROOT = Path(__file__).resolve().parents[2]
 SHARDS = 4  # .github/workflows/quality.yml, job full, matrix shard
 
 
@@ -63,3 +64,13 @@ def test_a_planted_plan_that_drops_a_session_is_caught(sessions, monkeypatch):
     monkeypatch.setattr(ci_shards, "plan", dropping)
     with pytest.raises(AssertionError):
         test_every_full_session_but_the_aggregator_lands_in_exactly_one_shard(sessions)
+
+
+def test_every_shard_fetches_the_jars_the_serial_tier_had_before_coverage_ran():
+    import yaml  # PyYAML arrives with the lint extra, as in tests/test_ci_budget.py  # noqa: PLC0415
+
+    workflow = yaml.safe_load((ROOT / ".github" / "workflows" / "quality.yml").read_text(encoding="utf-8"))
+    runs = [step.get("run", "") for step in workflow["jobs"]["full"]["steps"]]
+    fetch = next(i for i, run in enumerate(runs) if "pinned_jars" in run)
+    assert {"alloy", "plantuml", "sarif"} <= set(runs[fetch].split())
+    assert fetch < next(i for i, run in enumerate(runs) if "nox -s" in run)
