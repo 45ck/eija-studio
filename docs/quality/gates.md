@@ -25,11 +25,13 @@ LANE-01 budget aggregates the reports the other lanes write. Before 2026-11-09 i
 `scxml_differential` and so judged the reports the previous run had left (#206).
 
 **Hosted CI spend.** Every job runs on Ubicloud, never on GitHub-hosted runners (owner, 2026-12-01): the fast tier and
-`test.yml` on `ubicloud-standard-4-ubuntu-2404`, the full tier on `ubicloud-standard-8-ubuntu-2404`, `guardrails.yml` and
-`archive-branches.yml` on `ubicloud-standard-2-ubuntu-2404`. Ubicloud bills per minute after a $2.50 monthly credit, and
+`test.yml` on `ubicloud-standard-4-ubuntu-2404`, the full tier on four parallel `ubicloud-standard-4-ubuntu-2404` shards
+plus a final `metrics` job (since 2026-12-07, `quality/tools/ci_shards.py`), `guardrails.yml`, `archive-branches.yml`
+and the push-to-main `tested` lookup on `ubicloud-standard-2-ubuntu-2404`. Ubicloud bills per minute after a $2.50 monthly credit, and
 premium runners (on by default in the Ubicloud account) cost 1.6x standard. Each job carries a `timeout-minutes` cap (a
 hung session would otherwise run to the 6-hour default), a `concurrency` group that cancels a superseded run on the same
-ref, and pip caching keyed on `pyproject.toml`. There is no scheduled run: the owner dropped the nightly on 2026-11-17,
+ref, and installs with a pinned `uv` (about 7 s, against 28 s for pip). A push to `main` skips the fast tier when a
+green pull-request run already checked the identical git tree. There is no scheduled run: the owner dropped the nightly on 2026-11-17,
 and the full tier runs when someone dispatches it. Docs-only changes still run the fast tier, because it holds the docs
 gates and a required check that never starts blocks a pull request (ADR-0228).
 `tests/test_ci_budget.py` holds these rules in the fast tier: every job on one of the three pinned Ubicloud labels (a
@@ -142,7 +144,7 @@ this gate does not make.
 | `.githooks/commit-msg` | Conventional Commits subject; rejects `[skip ci]`-style bypass text; allows git-generated merge and revert subjects |
 | `.githooks/run-nox` | Finds `.venv/Scripts/python.exe` or `.venv/bin/python` (Git Bash on Windows and POSIX), sets TMP/TEMP inside the checkout, probes for nox, pytest-cov, ruff, mypy, import-linter, xenon, radon and deptry and prints the `.[dev,lint]` instruction if any is missing |
 | `.claude/settings.json`, `.claude/hooks/pre-tool-use.sh` | **Active for every agent automatically** (not opt-in). Deny force-pushes and the long no-verify flag on `git commit`/`git push`, and Edit/Write of hooks and agent settings. The hook is a tripwire inside a single `git ... commit\|push` command segment: the long flag, `git commit -n` (and clusters such as `-nm`), `core.hooksPath` overrides, `HUSKY=`/`SKIP=` variables and `[skip ci]`. Text that merely mentions a flag (a PR comment, a quoted commit message) and ordinary `--force` operations (worktree removal, pip) are allowed; the hook works without `jq` |
-| `.github/workflows/quality.yml` | `nox -t fast` on pull requests and pushes to `main`; `nox -t full` on manual dispatch only; no schedule (ADR-0228) |
+| `.github/workflows/quality.yml` | `nox -t fast` on pull requests and pushes to `main` (skipped for a tree a green PR run already checked); `nox -t full` on manual dispatch only, in four shards plus `metrics`; no schedule (ADR-0228) |
 | `.github/workflows/archive-branches.yml` | Manual dispatch: tags each listed branch `archive/<branch>`, then deletes it (refuses `main`, `pr-media` and branches with an open PR; issue #56) |
 | `.github/workflows/guardrails.yml` | On pull requests touching hooks or agent settings: requires the `noslop-approved` label |
 

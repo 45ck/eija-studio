@@ -4,6 +4,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import yaml  # PyYAML arrives with the lint extra, as in tests/test_ci_budget.py
+
 from quality.tools import nox_report
 
 
@@ -49,10 +51,17 @@ def test_the_summary_goes_to_the_hosted_job_summary(tmp_path, monkeypatch):
 
 
 def test_the_hosted_workflow_reads_the_report_and_installs_the_extras_the_gates_need():
-    workflow = (Path(__file__).resolve().parents[2] / ".github" / "workflows" / "quality.yml").read_text(encoding="utf-8")
-    assert "nox -t fast --report" in workflow and "quality.tools.nox_report reports/nox-fast.json --fail-on-skip" in workflow
-    assert "nox -t full --report" in workflow and "quality.tools.nox_report reports/nox-full.json" in workflow
-    installs = [line.split("'.[", 1)[1].split("]'", 1)[0].split(",") for line in workflow.splitlines() if "pip install -e '.[" in line]
-    assert len(installs) == 2, "the fast and the full job each install the project"
-    for extras in installs:
-        assert {"dev", "lint", "graph", "graph-formal", "okf", "interop-api", "smt", "mutation"} <= set(extras), extras
+    text = (Path(__file__).resolve().parents[2] / ".github" / "workflows" / "quality.yml").read_text(encoding="utf-8")
+    assert "nox -t fast --report" in text and "quality.tools.nox_report reports/nox-fast.json --fail-on-skip" in text
+    # The full tier runs in shards (quality/tools/ci_shards.py); each shard and the final metrics job read their report.
+    assert '--report "reports/nox-full-$SHARD.json"' in text
+    assert 'quality.tools.nox_report "reports/nox-full-${{ matrix.shard }}.json"' in text
+    assert "nox -s metrics --report reports/nox-full-metrics.json" in text
+    assert "quality.tools.nox_report reports/nox-full-metrics.json" in text
+    workflow = yaml.safe_load(text)
+    extras = set(workflow["env"]["EXTRAS"].split(","))
+    assert {"dev", "lint", "graph", "graph-formal", "okf", "interop-api", "smt", "mutation"} <= extras, extras
+    for name, job in workflow["jobs"].items():
+        runs = [step.get("run", "") for step in job.get("steps", [])]
+        if any("nox" in run for run in runs):
+            assert any('install --system -e ".[$EXTRAS]"' in run for run in runs), f"job {name} runs nox without the extras"

@@ -69,3 +69,10 @@ def test_the_old_behaviour_is_one_environment_variable_away(tmp_path, monkeypatc
 def test_extra_arguments_narrow_the_suite_so_the_lane_runs_its_own_tests(tmp_path):
     """`-- <path>` reaches the suite's pytest too and can exclude the lane's files, so the lane must not leave them to it."""
     assert _nox(tmp_path, "-t", "tier", "--", "-q").returncode != 0
+
+
+def test_a_suite_session_in_a_sibling_ci_shard_counts_as_selected(monkeypatch):
+    monkeypatch.setenv("EIJA_SUITE_ELSEWHERE", "1")
+    assert suite.suite_selected(_session("vocabulary", "lint"))
+    monkeypatch.setenv("EIJA_SUITE_ELSEWHERE", "0")
+    assert not suite.suite_selected(_session("vocabulary", "lint"))

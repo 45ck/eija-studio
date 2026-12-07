@@ -1,11 +1,12 @@
 name: quality-gates
-# Hosted CI on GitHub's standard Linux runners (ADR-0228, superseding the manual-only part of ADR-0017).
-# The repository is public, so standard runners cost nothing. Larger and macOS runners are billed even for public
-# repositories: do not add them here.
-# - Every pull request to main and every push to main runs the fast tier (~2 min on 4 cores).
-# - The full tier runs only on demand (manual dispatch, any ref). There is no nightly schedule (owner decision 2026-11-17).
+# Hosted CI (ADR-0228, superseding the manual-only part of ADR-0017). Ubicloud bills every runner minute.
+# - Every pull request to main runs the fast tier (~4 min on 4 cores). A push to main runs it too, unless a green
+#   pull-request run already tested the exact same tree (job `tested`): then the push run would repeat it byte for byte.
+# - The full tier runs only on demand (manual dispatch, any ref), split over four parallel 4 vCPU jobs plus a final
+#   `metrics` job over their merged reports (quality/tools/ci_shards.py). No nightly schedule (owner decision 2026-11-17).
 # Local `nox -t fast` / `nox -t full` stay the same commands, so a local run and a hosted run check the same gates.
-# Actions are pinned to commit SHAs (checkout v6.1.0 and setup-python v6.3.0, both Node 24, resolved 2026-11-17).
+# Actions are pinned to commit SHAs (checkout v6.1.0 and setup-python v6.3.0 resolved 2026-11-17, download-artifact
+# v8.0.2 resolved 2026-12-07; all Node 24). Dependencies install with uv (pinned), about 25 s faster per job than pip.
 # Every job runs on Ubicloud with the image pinned to Ubuntu 24.04 (`-ubuntu-2404`), never on GitHub-hosted runners (owner, 2026-12-01).
 # tests/test_ci_budget.py keeps these rules: Ubicloud standard runners only, a timeout on every job, SHA-pinned actions,
 # concurrency on every workflow and no schedule at all.
@@ -28,9 +29,40 @@ concurrency:
   cancel-in-progress: true
 env:
   PIP_DISABLE_PIP_VERSION_CHECK: '1'
+  UV_VERSION: '0.11.32'
+  # The same extras a local full run uses (docs/quality/gates.md). Without them the graph, okf, SMT and mutation gates
+  # skip, and a skipped nox session still exits 0. The fast tier's skip ledger was measured with exactly these.
+  EXTRAS: 'dev,lint,testing,metrics,hci,visual,agents,providers,source-analysis,demos,xuml,graph,graph-formal,okf,interop-api,smt,mutation'
 jobs:
+  tested:
+    # Push to main only. A squash merge of a pull request that was up to date with main has the same tree as the
+    # pull request's head, which its green fast run already checked; matching on the tree id (not the commit) is exact.
+    if: github.event_name == 'push'
+    runs-on: ubicloud-standard-2-ubuntu-2404
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    outputs:
+      hit: ${{ steps.lookup.outputs.hit }}
+    steps:
+      - id: lookup
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TREE: ${{ github.event.head_commit.tree_id }}
+        run: |
+          runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/quality.yml/runs?event=pull_request&status=success&per_page=100" \
+            --jq "[.workflow_runs[] | select(.head_commit.tree_id == \"$TREE\") | .html_url] | first // empty") || runs=""
+          if [ -n "$TREE" ] && [ -n "$runs" ]; then
+            echo "hit=true" >> "$GITHUB_OUTPUT"
+            echo "Tree $TREE already passed the fast tier in $runs; not running it again." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "hit=false" >> "$GITHUB_OUTPUT"
+          fi
+
   fast:
-    if: github.event_name == 'pull_request' || github.event_name == 'push'
+    needs: tested
+    # Runs on every pull request, and on a push unless `tested` found the same tree green (an API failure runs it).
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' || (github.event_name == 'push' && needs.tested.outputs.hit != 'true')) }}
     # Ubicloud, never GitHub-hosted (owner, 2026-12-01). 4 vCPU matches the GitHub runner this replaced.
     runs-on: ubicloud-standard-4-ubuntu-2404
     timeout-minutes: 15
@@ -39,12 +71,10 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: '3.12'
-          cache: pip
-          cache-dependency-path: pyproject.toml
       # The skip ledger was measured with ffmpeg present (tests/demo_catalogue/test_finish.py); the image has none.
       # The image ships a stale apt index; installing without an update 404s once mirrors move on (2026-11-29).
       - run: sudo apt-get update -q && sudo apt-get install -y --no-install-recommends ffmpeg
-      - run: python -m pip install -e '.[dev,lint,testing,metrics,hci,visual,agents,providers,source-analysis,demos,xuml,graph,graph-formal,okf,interop-api,smt,mutation]'
+      - run: python -m pip install -q "uv==$UV_VERSION" && uv pip install --system -e ".[$EXTRAS]"
       # The SARIF 2.1.0 schema check used to run only in the full tier. Fetching the pinned schema here lets the `tests`
       # session run it on every pull request; a failed fetch (exit 3) leaves the test skipped, which the ledger catches.
       - run: python -m quality.tools.pinned_jars sarif || true
@@ -56,39 +86,93 @@ jobs:
         run: python -m quality.tools.nox_report reports/nox-fast.json --fail-on-skip
 
   full:
-    if: github.event_name == 'workflow_dispatch'
-    # 8 vCPU: the 39-minute tier (GitHub, 4 vCPU, 2026-12-01) is the one that gains from more cores.
-    runs-on: ubicloud-standard-8-ubuntu-2404
-    # The full tier took 43 min on 4 cores (2026-11-14, every extra, jars fetched); a hung session
-    # must still not bill up to the 6 h default.
+    if: github.event_name == 'workflow_dispatch' && inputs.sessions == ''
+    # The serial full tier took 41 min on one 8 vCPU runner (run 46614241616) with most cores idle. Four 4 vCPU shards
+    # run the same sessions in about 12 min each; quality/tools/ci_shards.py plans them from the live session list.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    runs-on: ubicloud-standard-4-ubuntu-2404
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: '3.12'
+      # The skip ledger was measured with ffmpeg present (tests/demo_catalogue/test_finish.py); the image has none.
+      # The image ships a stale apt index; installing without an update 404s once mirrors move on (2026-11-29).
+      - run: sudo apt-get update -q && sudo apt-get install -y --no-install-recommends ffmpeg
+      - run: python -m pip install -q "uv==$UV_VERSION" && uv pip install --system -e ".[$EXTRAS]"
+      # `coverage` runs all of tests/ in one shard, so lane sessions in the other shards leave their files to it, exactly
+      # as in one serial `nox -t full` (EIJA_SUITE_ELSEWHERE, quality/tools/suite.py). The coverage shard must not get the
+      # flag: its pytest children would inherit it, and the tests of that very switch would see it set (run 47790662626).
+      - env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          mkdir -p reports
+          read -ra names <<< "$(python -m quality.tools.ci_shards --shards 4 --index "$SHARD")"
+          if [[ " ${names[*]} " != *" coverage "* ]]; then export EIJA_SUITE_ELSEWHERE=1; fi
+          echo "Shard $SHARD: ${names[*]}" >> "$GITHUB_STEP_SUMMARY"
+          python -m nox -s "${names[@]}" --report "reports/nox-full-$SHARD.json"
+      # Some full gates need Docker, Java or a Chrome this runner may lack: list every NOT_RUN in the job summary.
+      - if: always()
+        run: python -m quality.tools.nox_report "reports/nox-full-${{ matrix.shard }}.json"
+      # `metrics` reads every lane's reports; on a red shard the lane reports and screenshots (hci failure-*.png) are here.
+      - if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: full-reports-${{ matrix.shard }}
+          path: reports/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  full-metrics:
+    needs: full
+    # Aggregates the shards' reports (LANE-01), so it runs after them, also when one is red, to name the failing lane.
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && inputs.sessions == '' }}
+    runs-on: ubicloud-standard-4-ubuntu-2404
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: '3.12'
+      # The skip ledger was measured with ffmpeg present (tests/demo_catalogue/test_finish.py); the image has none.
+      # The image ships a stale apt index; installing without an update 404s once mirrors move on (2026-11-29).
+      - run: sudo apt-get update -q && sudo apt-get install -y --no-install-recommends ffmpeg
+      - run: python -m pip install -q "uv==$UV_VERSION" && uv pip install --system -e ".[$EXTRAS]"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: full-reports-*
+          path: reports/
+          merge-multiple: true
+      - run: python -m nox -s metrics --report reports/nox-full-metrics.json
+      - if: always()
+        run: python -m quality.tools.nox_report reports/nox-full-metrics.json
+
+  full-sessions:
+    # A dispatch can name sessions to rerun one gate in minutes; the input reaches the shell only as an env var.
+    if: github.event_name == 'workflow_dispatch' && inputs.sessions != ''
+    runs-on: ubicloud-standard-4-ubuntu-2404
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: '3.12'
-          cache: pip
-          cache-dependency-path: pyproject.toml
-      # The same extras a local full run uses (docs/quality/gates.md). Without them the graph, okf, SMT and mutation gates
-      # skip, and a skipped nox session still exits 0.
+      # The skip ledger was measured with ffmpeg present (tests/demo_catalogue/test_finish.py); the image has none.
       # The image ships a stale apt index; installing without an update 404s once mirrors move on (2026-11-29).
       - run: sudo apt-get update -q && sudo apt-get install -y --no-install-recommends ffmpeg
-      - run: python -m pip install -e '.[dev,lint,testing,metrics,hci,visual,agents,providers,source-analysis,demos,xuml,graph,graph-formal,okf,interop-api,smt,mutation]'
-      # A dispatch can name sessions to rerun one gate in minutes; the input reaches the shell only as an env var.
+      - run: python -m pip install -q "uv==$UV_VERSION" && uv pip install --system -e ".[$EXTRAS]"
       - env:
           SESSIONS: ${{ inputs.sessions }}
         run: |
           mkdir -p reports
-          if [ -n "$SESSIONS" ]; then
-            read -ra names <<< "$SESSIONS"
-            python -m nox -s "${names[@]}" --report reports/nox-full.json
-          else
-            python -m nox -t full --report reports/nox-full.json
-          fi
-      # Some full gates need Docker, Java or a Chrome this runner may lack: list every NOT_RUN in the job summary.
+          read -ra names <<< "$SESSIONS"
+          python -m nox -s "${names[@]}" --report reports/nox-full.json
       - if: always()
         run: python -m quality.tools.nox_report reports/nox-full.json
-      # CI keeps no reports otherwise: on a red full tier, keep the lane reports and screenshots (hci failure-*.png) a week.
       - if: failure()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
