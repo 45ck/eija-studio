@@ -13,8 +13,8 @@ sources:
 - resource: repo://docs/adr/0228-hosted-ci-on-pull-requests.md
   title: 0228-hosted-ci-on-pull-requests.md
   hash_method: lf-sha256-v1
-  sha256: 9d3288ebf2580741244942507be37a210cf652b2c35fdb94d2d2c08c119d50a3
-notes_baseline: e91da96c8f2c85b4a471a6e9d6be22ec91799682f43e83f27ed6fbdb16bc5616
+  sha256: dec6555b62fb9a365b7723aea78602f9eaa7719e50c42fd9f7d9c4f2a224e902
+notes_baseline: 847d0be58b8934e21cc9ac3d1cc72d43a4af4bae76b751484abda8b1873be6dc
 ---
 
 # ADR-0228: Hosted CI on pull requests, nightly full tier and auto-merge
