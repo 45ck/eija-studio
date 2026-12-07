@@ -104,6 +104,10 @@ jobs:
       # The image ships a stale apt index; installing without an update 404s once mirrors move on (2026-11-29).
       - run: sudo apt-get update -q && sudo apt-get install -y --no-install-recommends ffmpeg
       - run: python -m pip install -q "uv==$UV_VERSION" && uv pip install --system -e ".[$EXTRAS]"
+      # In one serial run `graph_formal_full` and `interop_plantuml` fetched these before `coverage` ran tests/graph/formal
+      # and the SARIF schema check; a shard must fetch them itself or those tests skip (Codex review of #289). A failed
+      # fetch (exit 3) leaves the tests NOT_RUN, as before.
+      - run: python -m quality.tools.pinned_jars alloy plantuml sarif || true
       # `coverage` runs all of tests/ in one shard, so lane sessions in the other shards leave their files to it, exactly
       # as in one serial `nox -t full` (EIJA_SUITE_ELSEWHERE, quality/tools/suite.py). The coverage shard must not get the
       # flag: its pytest children would inherit it, and the tests of that very switch would see it set (run 47790662626).

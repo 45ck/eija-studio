@@ -1,6 +1,7 @@
 # Update log
 
 ## 2026-12-07
+* **Shards fetch the pinned jars**: synced ADR-0228 (every full-tier shard fetches Alloy, PlantUML and the SARIF schema before nox). No Notes were hand-edited.
 * **Sharded full tier on Ubicloud**: synced ADR-0228 (amendment: the hosted full tier runs in four shards plus `metrics`, installs use uv, a push to `main` skips the fast tier for a tree a green pull request already checked). No Notes were hand-edited.
 
 ## 2026-12-01
