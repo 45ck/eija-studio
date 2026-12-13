@@ -372,3 +372,7 @@ Apache License 2.0: [LICENSE](LICENSE), [NOTICE.md](NOTICE.md). Changes: [CHANGE
 
 Follow [AGENTS.md](AGENTS.md) and the [CI cost guide](docs/engineering/CI-COSTS.md)
 for focused local checks, candidate batching, retry warnings and required QA.
+
+## Author
+
+Built by [Calvin Kennedy](https://calvinkennedy.com/?utm_source=github&utm_medium=readme&utm_campaign=eija-studio), an independent software developer in Newcastle, Australia. I help people finish and ship software they've already started, including apps built with AI tools.
